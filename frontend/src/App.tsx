@@ -11,6 +11,7 @@ import {
   acceptSuggestion, rejectSuggestion, DocumentCategoryRecord, CategoryResponse, AISuggestionItem,
 } from "./api";
 import LandingCta from "./components/LandingCta";
+import ResolutionPlanView from "./components/ResolutionPlanView";
 import "./styles.css";
 
 const errorText = (error: unknown) => error instanceof Error ? error.message : "Something went wrong.";
@@ -1803,13 +1804,29 @@ function AiAgentPanel({ exceptionId, onClose }: { exceptionId: string; onClose: 
   const [running, setRunning] = useState(false);
   const [error, setError] = useState("");
   const [acting, setActing] = useState("");
+  const [selectedSolutions, setSelectedSolutions] = useState<Record<string, string>>({});
+  const [notes, setNotes] = useState<Record<string, string>>({});
   const user = getAuthUser();
-  const canApprove = user?.role === "approver" || user?.role === "admin";
+  const canDecide = user?.role === "analyst" || user?.role === "approver" || user?.role === "admin";
 
   const load = () => {
     setLoading(true);
     getAgentRuns()
-      .then(all => setRuns(all.filter(r => r.exception_id === exceptionId).slice(0, 5)))
+      .then(all => {
+        const filtered = all.filter(r => r.exception_id === exceptionId).slice(0, 5);
+        setRuns(filtered);
+        setSelectedSolutions(prev => {
+          const next = { ...prev };
+          filtered.forEach(r => {
+            if (!next[r.id]) {
+              const parsed = (() => { try { return JSON.parse(r.explanation); } catch { return {}; } })();
+              const plan = r.resolution_plan || parsed.resolution_plan;
+              next[r.id] = r.selected_solution_id || plan?.recommended_solution_id || plan?.possible_solutions?.[0]?.id || "";
+            }
+          });
+          return next;
+        });
+      })
       .catch(e => setError(errorText(e)))
       .finally(() => setLoading(false));
   };
@@ -1830,9 +1847,13 @@ function AiAgentPanel({ exceptionId, onClose }: { exceptionId: string; onClose: 
 
   const act = async (runId: string, action: "accept" | "override") => {
     setActing(runId + action);
+    setError("");
     try {
-      if (action === "accept") await acceptRun(runId);
-      else await overrideRun(runId);
+      if (action === "accept") {
+        await acceptRun(runId, notes[runId] || undefined, selectedSolutions[runId] || undefined);
+      } else {
+        await overrideRun(runId, notes[runId] || undefined);
+      }
       load();
     } catch (e) {
       setError(errorText(e));
@@ -1862,6 +1883,7 @@ function AiAgentPanel({ exceptionId, onClose }: { exceptionId: string; onClose: 
       {runs.map(run => {
         const parsed = (() => { try { return JSON.parse(run.explanation); } catch { return {}; } })();
         const claims: { text: string; record_ids: string[] }[] = Array.isArray(parsed.claims) ? parsed.claims : [];
+        const plan = run.resolution_plan || parsed.resolution_plan || null;
         return (
           <div key={run.id} className="mb-5 border border-white/10 rounded-xl p-4">
             <div className="flex justify-between items-start mb-2">
@@ -1879,8 +1901,16 @@ function AiAgentPanel({ exceptionId, onClose }: { exceptionId: string; onClose: 
                 )}
               </div>
             ))}
-            {parsed.proposed_action && (
-              <p className="text-xs text-blue-300 mt-2">Suggested action: <strong>{parsed.proposed_action}</strong></p>
+            {plan && (
+              <div className="mt-4">
+                <ResolutionPlanView
+                  plan={plan}
+                  selectedSolutionId={selectedSolutions[run.id] || ""}
+                  onSelectSolution={solId => setSelectedSolutions(prev => ({ ...prev, [run.id]: solId }))}
+                  selectable={run.status === "pending" && canDecide}
+                  committedSolutionId={run.selected_solution_id}
+                />
+              </div>
             )}
             {run.errors?.length > 0 && (
               <div className="mt-2">
@@ -1889,22 +1919,31 @@ function AiAgentPanel({ exceptionId, onClose }: { exceptionId: string; onClose: 
                 ))}
               </div>
             )}
-            {run.status === "pending" && canApprove && (
-              <div className="mt-3 flex gap-2">
-                <button
-                  className="button-primary text-xs flex-1"
+            {run.status === "pending" && canDecide && (
+              <div className="mt-4 space-y-2">
+                <input
+                  className="field w-full text-xs"
+                  placeholder="Analyst note / supporting document reference (optional)"
+                  value={notes[run.id] || ""}
                   disabled={!!acting}
-                  onClick={() => act(run.id, "accept")}
-                >
-                  {acting === run.id + "accept" ? "…" : "Accept"}
-                </button>
-                <button
-                  className="button-secondary text-xs flex-1"
-                  disabled={!!acting}
-                  onClick={() => act(run.id, "override")}
-                >
-                  {acting === run.id + "override" ? "…" : "Override"}
-                </button>
+                  onChange={e => setNotes(prev => ({ ...prev, [run.id]: e.target.value }))}
+                />
+                <div className="flex gap-2">
+                  <button
+                    className="button-primary text-xs flex-1"
+                    disabled={!!acting}
+                    onClick={() => act(run.id, "accept")}
+                  >
+                    {acting === run.id + "accept" ? "…" : "Submit selected solution for approval"}
+                  </button>
+                  <button
+                    className="button-secondary text-xs flex-1"
+                    disabled={!!acting}
+                    onClick={() => act(run.id, "override")}
+                  >
+                    {acting === run.id + "override" ? "…" : "Override"}
+                  </button>
+                </div>
               </div>
             )}
           </div>

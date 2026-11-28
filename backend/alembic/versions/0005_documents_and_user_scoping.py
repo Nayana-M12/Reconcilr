@@ -35,21 +35,21 @@ def upgrade() -> None:
 
     # 2. Add user_id and source_file columns if not present
     with op.batch_alter_table("invoices") as batch_op:
-        batch_op.add_column(sa.Column("user_id", sa.String(36), sa.ForeignKey("users.id"), nullable=True))
+        batch_op.add_column(sa.Column("user_id", sa.String(36), sa.ForeignKey("users.id", name="fk_invoices_user_id"), nullable=True))
         batch_op.create_index("ix_invoices_user_id", ["user_id"])
 
     with op.batch_alter_table("purchase_orders") as batch_op:
-        batch_op.add_column(sa.Column("user_id", sa.String(36), sa.ForeignKey("users.id"), nullable=True))
+        batch_op.add_column(sa.Column("user_id", sa.String(36), sa.ForeignKey("users.id", name="fk_purchase_orders_user_id"), nullable=True))
         batch_op.add_column(sa.Column("source_file", sa.String(255), nullable=True))
         batch_op.create_index("ix_purchase_orders_user_id", ["user_id"])
 
     with op.batch_alter_table("payments") as batch_op:
-        batch_op.add_column(sa.Column("user_id", sa.String(36), sa.ForeignKey("users.id"), nullable=True))
+        batch_op.add_column(sa.Column("user_id", sa.String(36), sa.ForeignKey("users.id", name="fk_payments_user_id"), nullable=True))
         batch_op.add_column(sa.Column("source_file", sa.String(255), nullable=True))
         batch_op.create_index("ix_payments_user_id", ["user_id"])
 
     with op.batch_alter_table("ai_suggestions") as batch_op:
-        batch_op.add_column(sa.Column("user_id", sa.String(36), sa.ForeignKey("users.id"), nullable=True))
+        batch_op.add_column(sa.Column("user_id", sa.String(36), sa.ForeignKey("users.id", name="fk_ai_suggestions_user_id"), nullable=True))
         batch_op.create_index("ix_ai_suggestions_user_id", ["user_id"])
 
 

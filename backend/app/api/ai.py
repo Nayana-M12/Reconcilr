@@ -37,7 +37,7 @@ class DecisionRequest(BaseModel):
 
 def _serialize(suggestion: AISuggestion) -> dict[str, Any]:
     payload = suggestion.payload or {}
-    action = suggestion.action or payload.get("action")
+    action = getattr(suggestion, "action", None) or payload.get("action")
     is_actionable = bool(action and action != "none")
     return {
         "id": suggestion.id,

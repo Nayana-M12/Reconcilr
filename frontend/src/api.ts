@@ -46,10 +46,34 @@ export type Insights = {
   adjustments: { pending: number; approved: number; rejected: number };
   recent_investigations: { exception_id: string; verdict: string; status: string; created_at: string | null }[];
 };
+export type ResolutionOption = {
+  id: string;
+  title: string;
+  possible_cause: string;
+  action: string;
+  resolution: string;
+  workflow_action: string;
+};
+export type ResolutionPlan = {
+  problem_identification: string;
+  possible_causes: string[];
+  possible_solutions: ResolutionOption[];
+  recommended_solution_id: string | null;
+  recommended_solution: string;
+  required_actions: string[];
+  required_documents: string[];
+  expected_outcome: string;
+  confidence_level: "low" | "medium" | "high";
+  confidence_rationale: string;
+  insufficient_evidence: boolean;
+};
 export type AgentRun = {
   id: string; exception_id: string; verdict: string; explanation: string;
+  resolution_plan?: ResolutionPlan | null;
   claims: Record<string, unknown>[]; tool_calls: Record<string, unknown>[];
-  source: string; verification_status: string; errors: string[]; status: string; created_at: string;
+  source: string; verification_status: string; errors: string[]; status: string;
+  selected_solution_id?: string | null; selected_solution_note?: string | null;
+  created_at: string;
 };
 export type DocumentCategoryRecord = {
   id: string;
@@ -279,10 +303,13 @@ export const investigateException = (exception_id: string | null) =>
     method: "POST",
     body: JSON.stringify({ exception_id }),
   });
-export const acceptRun = (id: string, note?: string) =>
+export const acceptRun = (id: string, note?: string, selectedSolutionId?: string) =>
   request<AgentRun>(`/agent/runs/${id}/accept`, {
     method: "POST",
-    body: JSON.stringify({ note: note ?? null }),
+    body: JSON.stringify({
+      note: note ?? null,
+      ...(selectedSolutionId ? { selected_solution_id: selectedSolutionId } : {}),
+    }),
   });
 export const overrideRun = (id: string, note?: string) =>
   request<AgentRun>(`/agent/runs/${id}/override`, {

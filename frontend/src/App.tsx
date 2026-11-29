@@ -1399,6 +1399,12 @@ function AdjustmentsPage() {
 
   const user = getAuthUser();
   const canApprove = user?.role === "approver" || user?.role === "admin";
+  const formatApproverLabel = (role: string) => {
+    if (role === "analyst") return "Approver / Admin";
+    if (role === "manager") return "Approver / Admin (Manager tier)";
+    if (role === "finance_director") return "Approver / Admin (Director tier)";
+    return role;
+  };
 
   const load = () => {
     setLoading(true);
@@ -1449,7 +1455,7 @@ function AdjustmentsPage() {
                   >
                     <td className="p-4"><span className="status-badge" data-status={item.status}>{item.status}</span></td>
                     <td>{item.proposed_amount}</td>
-                    <td>{item.required_approvers.join(", ")}</td>
+                    <td>{item.required_approvers.map(formatApproverLabel).join(", ")}</td>
                   </tr>
                 ))}
               </tbody>
@@ -1475,7 +1481,7 @@ function AdjustmentsPage() {
               <div className="mt-3 space-y-2">
                 {selected.approval_steps.map(step => (
                   <div className="flex justify-between rounded-lg border border-white/10 p-3 text-sm" key={step.id}>
-                    <span>{step.role}</span>
+                    <span>{formatApproverLabel(step.role)}</span>
                     <span className="status-badge" data-status={step.decision}>{step.decision}</span>
                   </div>
                 ))}
@@ -1489,7 +1495,7 @@ function AdjustmentsPage() {
                     onChange={e => setComment(e.target.value)}
                   />
                   {!canApprove && (
-                    <p className="mt-3 text-sm text-red-200">You do not have permission for this action.</p>
+                    <p className="mt-3 text-sm text-red-200">Only Approver or Admin accounts can approve or reject adjustments.</p>
                   )}
                   <div className="mt-3 flex gap-2">
                     <button
